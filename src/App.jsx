@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   Users,
   BookOpen,
@@ -7,142 +7,26 @@ import {
   Filter,
   Plus,
   X,
+  Loader2,
 } from "lucide-react";
+import { createClient } from "@supabase/supabase-js";
 
-// Sample Data
-const initialStudents = [
-  {
-    id: 1,
-    name: "Alice Johnson",
-    phone: "555-0101",
-    status: "active",
-    joinDate: "2024-01-15",
-    finishDate: null,
-    groupId: 1,
-    paymentDay: 5,
-    customFields: {},
-  },
-  {
-    id: 2,
-    name: "Bob Smith",
-    phone: "555-0102",
-    status: "active",
-    joinDate: "2024-02-01",
-    finishDate: null,
-    groupId: 1,
-    paymentDay: 1,
-    customFields: {},
-  },
-  {
-    id: 3,
-    name: "Carol White",
-    phone: "555-0103",
-    status: "finished",
-    joinDate: "2023-09-01",
-    finishDate: "2024-11-30",
-    groupId: 2,
-    paymentDay: 10,
-    customFields: {},
-  },
-  {
-    id: 4,
-    name: "David Brown",
-    phone: "555-0104",
-    status: "active",
-    joinDate: "2024-03-10",
-    finishDate: null,
-    groupId: 2,
-    paymentDay: 10,
-    customFields: {},
-  },
-  {
-    id: 5,
-    name: "Emma Davis",
-    phone: "555-0105",
-    status: "left",
-    joinDate: "2024-01-20",
-    finishDate: "2024-10-15",
-    groupId: 1,
-    paymentDay: 20,
-    customFields: {},
-  },
-  {
-    id: 6,
-    name: "Frank Wilson",
-    phone: "555-0106",
-    status: "active",
-    joinDate: "2024-04-01",
-    finishDate: null,
-    groupId: 3,
-    paymentDay: 1,
-    customFields: {},
-  },
-];
+// ============================================
+// STEP 1: ADD YOUR SUPABASE CREDENTIALS HERE
+// ============================================
+const SUPABASE_URL = "https://czzxxpgvlffohqnynidz.supabase.co"; // e.g., "https://xxxxx.supabase.co"
+const SUPABASE_ANON_KEY = "sb_secret_FOCpYT_9RS-IUc9nEVltHg_32NrZpCI"; // Your anon public key
 
-const initialGroups = [
-  {
-    id: 1,
-    name: "Անգլերեն սկսնակների համար",
-    schedule: "Երկ/Չոր/Ուրբ 10:00-12:00",
-    maxStudents: 15,
-  },
-  {
-    id: 2,
-    name: "Բարձրագույն մաթեմատիկա",
-    schedule: "Երեք/Հինգ 14:00-16:00",
-    maxStudents: 12,
-  },
-  {
-    id: 3,
-    name: "Իսպաներեն A1",
-    schedule: "Երկ/Չոր 16:00-18:00",
-    maxStudents: 10,
-  },
-];
-
-const initialPayments = [
-  { id: 1, studentId: 1, amount: 200, date: "2024-12-01", paid: true },
-  { id: 2, studentId: 2, amount: 200, date: "2024-12-01", paid: true },
-  { id: 3, studentId: 3, amount: 200, date: "2024-11-01", paid: true },
-  { id: 4, studentId: 4, amount: 250, date: "2024-12-01", paid: false },
-  { id: 5, studentId: 6, amount: 180, date: "2024-12-01", paid: true },
-  { id: 6, studentId: 1, amount: 200, date: "2024-11-01", paid: true },
-];
-
-const initialAttendance = [
-  {
-    id: 1,
-    studentId: 1,
-    date: "2024-12-16",
-    present: true,
-    startTime: "10:00",
-    endTime: "12:00",
-  },
-  {
-    id: 2,
-    studentId: 2,
-    date: "2024-12-16",
-    present: true,
-    startTime: "10:00",
-    endTime: "12:00",
-  },
-  {
-    id: 3,
-    studentId: 4,
-    date: "2024-12-16",
-    present: false,
-    startTime: null,
-    endTime: null,
-  },
-];
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 function App() {
   const [activeTab, setActiveTab] = useState("dashboard");
-  const [students, setStudents] = useState(initialStudents);
-  const [groups, setGroups] = useState(initialGroups);
-  const [payments, setPayments] = useState(initialPayments);
-  const [attendance, setAttendance] = useState(initialAttendance);
+  const [students, setStudents] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [attendance, setAttendance] = useState([]);
   const [customColumns, setCustomColumns] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   // Filters
   const [studentFilters, setStudentFilters] = useState({
@@ -161,39 +45,97 @@ function App() {
   const [showAddColumn, setShowAddColumn] = useState(false);
   const [editingGroup, setEditingGroup] = useState(null);
 
+  // Fetch all data on mount
+  useEffect(() => {
+    fetchAllData();
+  }, []);
+
+  const fetchAllData = async () => {
+    setLoading(true);
+    try {
+      const [studentsRes, groupsRes, paymentsRes, attendanceRes, columnsRes] =
+        await Promise.all([
+          supabase.from("students").select("*").order("id"),
+          supabase.from("groups").select("*").order("id"),
+          supabase
+            .from("payments")
+            .select("*")
+            .order("date", { ascending: false }),
+          supabase
+            .from("attendance")
+            .select("*")
+            .order("date", { ascending: false }),
+          supabase.from("custom_columns").select("*").order("id"),
+        ]);
+
+      if (studentsRes.data) setStudents(studentsRes.data);
+      if (groupsRes.data) setGroups(groupsRes.data);
+      if (paymentsRes.data) setPayments(paymentsRes.data);
+      if (attendanceRes.data) setAttendance(attendanceRes.data);
+      if (columnsRes.data) setCustomColumns(columnsRes.data);
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      alert("Սխալ տվյալների բեռնման ժամանակ");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Auto-generate unpaid payments for active students
-  React.useEffect(() => {
-    const today = new Date();
-    const currentMonth = today.toISOString().substring(0, 7);
-    const currentDay = today.getDate();
+  useEffect(() => {
+    const generatePayments = async () => {
+      const today = new Date();
+      const currentMonth = today.toISOString().substring(0, 7);
+      const currentDay = today.getDate();
 
-    students.forEach((student) => {
-      if (student.status === "active" && student.paymentDay <= currentDay) {
-        const hasPaymentThisMonth = payments.some(
-          (p) => p.studentId === student.id && p.date.startsWith(currentMonth)
-        );
+      for (const student of students) {
+        if (student.status === "active" && student.payment_day <= currentDay) {
+          const hasPaymentThisMonth = payments.some(
+            (p) =>
+              p.student_id === student.id && p.date.startsWith(currentMonth)
+          );
 
-        if (!hasPaymentThisMonth) {
-          const newPayment = {
-            id: Date.now() + Math.random(),
-            studentId: student.id,
-            amount: 200,
-            date: `${currentMonth}-${String(student.paymentDay).padStart(
-              2,
-              "0"
-            )}`,
-            paid: false,
-          };
-          setPayments((prev) => [...prev, newPayment]);
+          if (!hasPaymentThisMonth) {
+            const paymentDate = `${currentMonth}-${String(
+              student.payment_day
+            ).padStart(2, "0")}`;
+
+            const { data, error } = await supabase
+              .from("payments")
+              .insert({
+                student_id: student.id,
+                amount: 200,
+                date: paymentDate,
+                paid: false,
+              })
+              .select();
+
+            if (data && !error) {
+              setPayments((prev) => [...prev, data[0]]);
+            }
+          }
         }
       }
-    });
+    };
+
+    if (students.length > 0 && payments.length >= 0) {
+      generatePayments();
+    }
   }, [students, payments]);
 
-  const handleDeleteGroup = (groupId) => {
+  const handleDeleteGroup = async (groupId) => {
     if (
-      window.confirm("Դուք համոզվա՞ծ եք, որ ցանկանում եք ջնջել այս խումբը:")
+      !window.confirm("Դուք համոզվա՞ծ եք, որ ցանկանում եք ջնջել այս խումբը:")
     ) {
+      return;
+    }
+
+    const { error } = await supabase.from("groups").delete().eq("id", groupId);
+
+    if (error) {
+      alert("Սխալ խումբը ջնջելիս");
+      console.error(error);
+    } else {
       setGroups(groups.filter((g) => g.id !== groupId));
     }
   };
@@ -203,34 +145,139 @@ function App() {
     setShowAddGroup(true);
   };
 
-  // Auto-generate unpaid payments for active students
-  React.useEffect(() => {
-    const today = new Date();
-    const currentMonth = today.toISOString().substring(0, 7);
-    const currentDay = today.getDate();
+  const handleAddStudent = async (student) => {
+    const { data, error } = await supabase
+      .from("students")
+      .insert({
+        name: student.name,
+        phone: student.phone,
+        status: student.status,
+        join_date: student.joinDate,
+        finish_date: student.finishDate,
+        group_id: student.groupId,
+        payment_day: student.paymentDay,
+        custom_fields: student.customFields || {},
+      })
+      .select();
 
-    students.forEach((student) => {
-      if (student.status === "active" && student.paymentDay <= currentDay) {
-        const hasPaymentThisMonth = payments.some(
-          (p) => p.studentId === student.id && p.date.startsWith(currentMonth)
-        );
+    if (error) {
+      alert("Սխալ ուսանողին ավելացնելիս");
+      console.error(error);
+    } else if (data) {
+      setStudents([...students, data[0]]);
+      setShowAddStudent(false);
+    }
+  };
 
-        if (!hasPaymentThisMonth) {
-          const newPayment = {
-            id: Date.now() + Math.random(),
-            studentId: student.id,
-            amount: 200,
-            date: `${currentMonth}-${String(student.paymentDay).padStart(
-              2,
-              "0"
-            )}`,
-            paid: false,
-          };
-          setPayments((prev) => [...prev, newPayment]);
-        }
+  const handleAddPayment = async (payment) => {
+    const { data, error } = await supabase
+      .from("payments")
+      .insert({
+        student_id: payment.studentId,
+        amount: payment.amount,
+        date: payment.date,
+        paid: payment.paid,
+      })
+      .select();
+
+    if (error) {
+      alert("Սխալ վճարումն ավելացնելիս");
+      console.error(error);
+    } else if (data) {
+      setPayments([...payments, data[0]]);
+      setShowAddPayment(false);
+    }
+  };
+
+  const handleAddGroup = async (group) => {
+    if (editingGroup) {
+      const { data, error } = await supabase
+        .from("groups")
+        .update({
+          name: group.name,
+          schedule: group.schedule,
+          max_students: group.maxStudents,
+        })
+        .eq("id", editingGroup.id)
+        .select();
+
+      if (error) {
+        alert("Սխալ խումբը թարմացնելիս");
+        console.error(error);
+      } else if (data) {
+        setGroups(groups.map((g) => (g.id === editingGroup.id ? data[0] : g)));
+        setShowAddGroup(false);
+        setEditingGroup(null);
       }
-    });
-  }, [students, payments]);
+    } else {
+      const { data, error } = await supabase
+        .from("groups")
+        .insert({
+          name: group.name,
+          schedule: group.schedule,
+          max_students: group.maxStudents,
+        })
+        .select();
+
+      if (error) {
+        alert("Սխալ խումբն ավելացնելիս");
+        console.error(error);
+      } else if (data) {
+        setGroups([...groups, data[0]]);
+        setShowAddGroup(false);
+      }
+    }
+  };
+
+  const handleAddColumn = async (column) => {
+    const { data, error } = await supabase
+      .from("custom_columns")
+      .insert({
+        name: column.name,
+        type: column.type,
+      })
+      .select();
+
+    if (error) {
+      alert("Սխալ սյունակն ավելացնելիս");
+      console.error(error);
+    } else if (data) {
+      setCustomColumns([...customColumns, data[0]]);
+      setShowAddColumn(false);
+    }
+  };
+
+  const handleUpdateStudent = async (id, field, value) => {
+    const student = students.find((s) => s.id === id);
+    const updatedFields = { ...student.custom_fields, [field]: value };
+
+    const { error } = await supabase
+      .from("students")
+      .update({ custom_fields: updatedFields })
+      .eq("id", id);
+
+    if (error) {
+      alert("Սխալ ուսանողին թարմացնելիս");
+      console.error(error);
+    } else {
+      setStudents(
+        students.map((s) =>
+          s.id === id ? { ...s, custom_fields: updatedFields } : s
+        )
+      );
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="animate-spin h-12 w-12 text-blue-500 mx-auto mb-4" />
+          <p className="text-gray-600">Բեռնում...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -283,18 +330,7 @@ function App() {
             onAddStudent={() => setShowAddStudent(true)}
             customColumns={customColumns}
             onAddColumn={() => setShowAddColumn(true)}
-            onUpdateStudent={(id, field, value) => {
-              setStudents(
-                students.map((s) =>
-                  s.id === id
-                    ? {
-                        ...s,
-                        customFields: { ...s.customFields, [field]: value },
-                      }
-                    : s
-                )
-              );
-            }}
+            onUpdateStudent={handleUpdateStudent}
           />
         )}
 
@@ -326,10 +362,7 @@ function App() {
         <AddStudentModal
           groups={groups}
           onClose={() => setShowAddStudent(false)}
-          onAdd={(student) => {
-            setStudents([...students, { ...student, id: students.length + 1 }]);
-            setShowAddStudent(false);
-          }}
+          onAdd={handleAddStudent}
         />
       )}
 
@@ -337,33 +370,17 @@ function App() {
         <AddPaymentModal
           students={students.filter((s) => s.status === "active")}
           onClose={() => setShowAddPayment(false)}
-          onAdd={(payment) => {
-            setPayments([...payments, { ...payment, id: payments.length + 1 }]);
-            setShowAddPayment(false);
-          }}
+          onAdd={handleAddPayment}
         />
       )}
+
       {showAddGroup && (
         <AddGroupModal
           onClose={() => {
             setShowAddGroup(false);
             setEditingGroup(null);
           }}
-          onSave={(group) => {
-            if (editingGroup) {
-              setGroups(
-                groups.map((g) =>
-                  g.id === editingGroup.id
-                    ? { ...group, id: editingGroup.id }
-                    : g
-                )
-              );
-            } else {
-              setGroups([...groups, { ...group, id: groups.length + 1 }]);
-            }
-            setShowAddGroup(false);
-            setEditingGroup(null);
-          }}
+          onSave={handleAddGroup}
           editingGroup={editingGroup}
         />
       )}
@@ -371,10 +388,7 @@ function App() {
       {showAddColumn && (
         <AddColumnModal
           onClose={() => setShowAddColumn(false)}
-          onAdd={(column) => {
-            setCustomColumns([...customColumns, column]);
-            setShowAddColumn(false);
-          }}
+          onAdd={handleAddColumn}
         />
       )}
     </div>
@@ -386,7 +400,6 @@ function Dashboard({ students, groups, payments, attendance }) {
     const today = new Date();
     const currentMonth = today.toISOString().substring(0, 7);
 
-    // Filter payments for current month only
     const thisMonthPayments = payments.filter((p) =>
       p.date.startsWith(currentMonth)
     );
@@ -404,9 +417,9 @@ function Dashboard({ students, groups, payments, attendance }) {
     const groupStats = groups.map((group) => ({
       name: group.name,
       count: students.filter(
-        (s) => s.groupId === group.id && s.status === "active"
+        (s) => s.group_id === group.id && s.status === "active"
       ).length,
-      maxStudents: group.maxStudents,
+      maxStudents: group.max_students,
     }));
 
     return {
@@ -517,7 +530,7 @@ function StudentsView({
         return false;
       if (
         filters.groupId !== "all" &&
-        student.groupId !== parseInt(filters.groupId)
+        student.group_id !== parseInt(filters.groupId)
       )
         return false;
       return true;
@@ -613,7 +626,7 @@ function StudentsView({
           </thead>
           <tbody className="divide-y">
             {filteredStudents.map((student) => {
-              const group = groups.find((g) => g.id === student.groupId);
+              const group = groups.find((g) => g.id === student.group_id);
               return (
                 <tr key={student.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 font-medium">{student.name}</td>
@@ -625,19 +638,19 @@ function StudentsView({
                     <StatusBadge status={student.status} />
                   </td>
                   <td className="px-6 py-4 text-gray-600">
-                    {student.joinDate}
+                    {student.join_date}
                   </td>
                   <td className="px-6 py-4 text-gray-600">
-                    {student.finishDate || "-"}
+                    {student.finish_date || "-"}
                   </td>
                   <td className="px-6 py-4 text-gray-600">
-                    {student.paymentDay}
+                    {student.payment_day}
                   </td>
                   {customColumns.map((col) => (
                     <td key={col.name} className="px-6 py-4">
                       <input
                         type="text"
-                        value={student.customFields?.[col.name] || ""}
+                        value={student.custom_fields?.[col.name] || ""}
                         onChange={(e) =>
                           onUpdateStudent(student.id, col.name, e.target.value)
                         }
@@ -679,13 +692,13 @@ function GroupsView({
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {groups.map((group) => {
           const groupStudents = students.filter(
-            (s) => s.groupId === group.id && s.status === "active"
+            (s) => s.group_id === group.id && s.status === "active"
           );
           return (
             <div key={group.id} className="bg-white p-6 rounded-lg shadow-sm">
               <div className="flex justify-between items-start mb-2">
                 <h3 className="text-lg font-semibold">{group.name}</h3>
-                <div className="flex gap-4 sm:gap-0 flex-col sm:flex-row gap-2">
+                <div className="flex gap-4 sm:gap-2 flex-col sm:flex-row gap-2">
                   <button
                     onClick={() => onEditGroup(group)}
                     className="text-blue-600 hover:text-blue-800 text-sm"
@@ -705,7 +718,7 @@ function GroupsView({
               <div className="flex items-center justify-between mb-4">
                 <span className="text-sm text-gray-500">Ուսանողներ</span>
                 <span className="font-semibold">
-                  {groupStudents.length}/{group.maxStudents}
+                  {groupStudents.length}/{group.max_students}
                 </span>
               </div>
 
@@ -714,7 +727,7 @@ function GroupsView({
                   className="bg-blue-500 h-2 rounded-full"
                   style={{
                     width: `${
-                      (groupStudents.length / group.maxStudents) * 100
+                      (groupStudents.length / group.max_students) * 100
                     }%`,
                   }}
                 />
@@ -783,14 +796,14 @@ function PaymentsView({
           </div>
           <button
             onClick={onAddPayment}
-            className="flex  items-center gap-2 px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600"
+            className="flex items-center gap-2 px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600"
           >
             <Plus size={18} />
             Ավելացնել վճարում
           </button>
         </div>
 
-        <div className="flex gap-4 sm:gap-0 flex-col sm:flex-row gap-4">
+        <div className="flex gap-4 sm:gap-4 flex-col sm:flex-row gap-4">
           <select
             value={filters.paid}
             onChange={(e) => setFilters({ ...filters, paid: e.target.value })}
@@ -834,7 +847,7 @@ function PaymentsView({
           </thead>
           <tbody className="divide-y">
             {filteredPayments.map((payment) => {
-              const student = students.find((s) => s.id === payment.studentId);
+              const student = students.find((s) => s.id === payment.student_id);
               return (
                 <tr key={payment.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 font-medium">
@@ -1165,7 +1178,7 @@ function AddGroupModal({ onClose, onSave, editingGroup }) {
   const [formData, setFormData] = useState({
     name: editingGroup?.name || "",
     schedule: editingGroup?.schedule || "",
-    maxStudents: editingGroup?.maxStudents || 10,
+    maxStudents: editingGroup?.max_students || 10,
   });
 
   const handleSubmit = () => {
