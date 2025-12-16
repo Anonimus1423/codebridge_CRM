@@ -10,12 +10,14 @@ import {
   Loader2,
 } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
+import dotenv from "dotenv";
+dotenv.config();
 
 // ============================================
 // STEP 1: ADD YOUR SUPABASE CREDENTIALS HERE
 // ============================================
 const SUPABASE_URL = "https://czzxxpgvlffohqnynidz.supabase.co"; // e.g., "https://xxxxx.supabase.co"
-const SUPABASE_ANON_KEY = "sb_secret_FOCpYT_9RS-IUc9nEVltHg_32NrZpCI"; // Your anon public key
+const SUPABASE_ANON_KEY = process.env.API_SECRET_KEY; // Your anon public key
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
