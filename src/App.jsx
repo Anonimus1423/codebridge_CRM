@@ -10,14 +10,12 @@ import {
   Loader2,
 } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
-import dotenv from "dotenv";
-dotenv.config();
 
 // ============================================
 // STEP 1: ADD YOUR SUPABASE CREDENTIALS HERE
 // ============================================
 const SUPABASE_URL = "https://czzxxpgvlffohqnynidz.supabase.co"; // e.g., "https://xxxxx.supabase.co"
-const SUPABASE_ANON_KEY = process.env.API_SECRET_KEY; // Your anon public key
+const SUPABASE_ANON_KEY = "sb_publishable_wjl7J6pZflkeV5syHG8AJQ_yPo-fpsB"; // Your anon public key
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -793,7 +791,7 @@ function PaymentsView({
           <div>
             <h2 className="text-xl font-semibold">Վճարումներ</h2>
             <p className="text-sm text-gray-600 mt-1">
-              Ընդհանուր վճարված՝ ${totalAmount}
+              Ընդհանուր վճարված՝ {totalAmount}դր.
             </p>
           </div>
           <button
@@ -855,7 +853,9 @@ function PaymentsView({
                   <td className="px-6 py-4 font-medium">
                     {student?.name || "Անհայտ"}
                   </td>
-                  <td className="px-6 py-4 text-gray-600">${payment.amount}</td>
+                  <td className="px-6 py-4 text-gray-600">
+                    {payment.amount}դր.
+                  </td>
                   <td className="px-6 py-4 text-gray-600">{payment.date}</td>
                   <td className="px-6 py-4">
                     <span
